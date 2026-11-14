@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {consignmentPayout as payout,cateringTrays as trays,bookingOverlaps as overlaps} from './calculators.mjs';
+test('partial payout leaves the unpaid consignor share',()=>assert.deepEqual(payout({netSalesCents:10000,shopCommissionBps:3000,paidCents:2000}),{consignorShareCents:7000,remainingCents:5000}));
+test('settled payouts remain zero',()=>assert.equal(payout({netSalesCents:10000,shopCommissionBps:3000,paidCents:7000}).remainingCents,0));
+test('commission boundaries and half-up rounding',()=>{assert.equal(payout({netSalesCents:1,shopCommissionBps:5000,paidCents:0}).consignorShareCents,1);assert.equal(payout({netSalesCents:100,shopCommissionBps:10000,paidCents:0}).remainingCents,0);});
+test('overpayment and invalid commission fail visibly',()=>{assert.throws(()=>payout({netSalesCents:100,shopCommissionBps:3000,paidCents:71}));assert.throws(()=>payout({netSalesCents:100,shopCommissionBps:10001,paidCents:0}));});
+test('whole tray rounding preserves spare portions',()=>assert.deepEqual(trays({guests:60,portionsEach:1,extraBps:1000,trayCapacity:12}),{portions:66,trays:6,sparePortions:6}));
+test('fractional required portions round up before tray allocation',()=>assert.deepEqual(trays({guests:3,portionsEach:1,extraBps:1000,trayCapacity:2}),{portions:4,trays:2,sparePortions:0}));
+test('zero guests produce zero trays',()=>assert.equal(trays({guests:0,portionsEach:1,extraBps:1000,trayCapacity:12}).trays,0));
+test('invalid capacity and unsafe result fail visibly',()=>{assert.throws(()=>trays({guests:2,portionsEach:1,extraBps:0,trayCapacity:0}));assert.throws(()=>trays({guests:Number.MAX_SAFE_INTEGER,portionsEach:2,extraBps:0,trayCapacity:1}));});
+const booking=(id,startMs,endMs,status='Active',resource='Bay 1')=>({id,startMs,endMs,status,resource});
+test('overlap is symmetric while other resources stay clear',()=>{const result=overlaps([booking('A',0,60),booking('B',30,90),booking('C',0,60,'Active','Bay 2')]);assert.deepEqual(result.map(r=>r.conflictsWith),[['B'],['A'],[]]);});
+test('adjacent slots do not conflict',()=>assert.deepEqual(overlaps([booking('A',0,60),booking('B',60,120)]).map(r=>r.status),['No active overlap','No active overlap']));
+test('cancelling a booking removes its conflict',()=>assert.deepEqual(overlaps([booking('A',0,60),booking('B',30,90,'Cancelled')]).map(r=>r.status),['No active overlap','Cancelled']));
+test('invalid rows and duplicate IDs do not appear valid',()=>{assert.equal(overlaps([booking('A',60,0)])[0].status,'Check input');assert.deepEqual(overlaps([booking('A',0,60),booking('A',30,90)]).map(r=>r.status),['Check input','Check input']);assert.equal(overlaps([booking('A',0,60,'Unknown')])[0].status,'Check input');});
