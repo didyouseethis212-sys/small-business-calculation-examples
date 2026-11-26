@@ -1,5 +1,7 @@
 # Small business calculation examples
 
+Working in Excel? Try the [physical inventory count and reorder point example](inventory-stocktake-and-reorder-point.md). Paste the formulas into a blank sheet to see when to order 15 units and when to recount first.
+
 Free, dependency-free JavaScript examples for three recurring administrative calculations: booking overlaps, catering trays and consignment payouts. All examples use fictional records. No account, network request, tracking script or payment is required to run this code.
 
 ## Run locally
